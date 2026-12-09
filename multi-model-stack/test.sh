@@ -45,7 +45,7 @@ out=$(curl -s -H "Authorization: Bearer $KEY" "$BASE/v1/models")
 echo "  Models exposed by LiteLLM:"
 echo "$out" | jq -r '.data[] | "    • " + .id' 2>/dev/null
 echo ""
-if echo "$out" | jq -e '.data | map(.id) | (contains(["qwen3.6"]) and contains(["qwen3-embedding"]) and contains(["whisper"]))' >/dev/null 2>&1; then
+if echo "$out" | jq -e '.data | map(.id) | (contains(["qwen4"]) and contains(["qwen3-embedding"]) and contains(["whisper"]))' >/dev/null 2>&1; then
   ok
 else
   ko; echo "  raw: $out" | head -c 400
@@ -55,16 +55,23 @@ fi
 header "TEST 2/4 — Chat completion (LLM)"
 PROMPT="What is the capital of Japan? Answer in one short sentence."
 kv "Endpoint:" "POST $BASE/v1/chat/completions"
-kv "Model:"    "qwen3.6  (vLLM serving Qwen/Qwen3-8B)"
+kv "Model:"    "qwen4  (vLLM serving ${LLM_MODEL:-Qwen/Qwen4-35B-A3B-FP8})"
 kv "Prompt:"   "\"$PROMPT\""
 echo ""
 note "Calling..."
 out=$(curl -s -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -X POST "$BASE/v1/chat/completions" \
-  -d "{\"model\":\"qwen3.6\",\"messages\":[{\"role\":\"user\",\"content\":\"$PROMPT\"}],\"max_tokens\":256,\"temperature\":0}")
+  -d "{\"model\":\"qwen4\",\"messages\":[{\"role\":\"user\",\"content\":\"$PROMPT\"}],\"max_tokens\":2048,\"reasoning_effort\":\"low\"}")
 echo ""
 content=$(echo "$out" | jq -r '.choices[0].message.content // empty' 2>/dev/null)
+reasoning=$(echo "$out" | jq -r '.choices[0].message.reasoning_content // .choices[0].message.reasoning // empty' 2>/dev/null)
 if [ -n "$content" ]; then
+  if [ -n "$reasoning" ]; then
+    echo "  Thinking (reasoning_effort=low):"
+    echo "$reasoning" | head -c 600 | sed 's/^/    /'
+    echo ""
+    echo ""
+  fi
   echo "  Response:"
   echo "$content" | sed 's/^/    /'
   echo ""
